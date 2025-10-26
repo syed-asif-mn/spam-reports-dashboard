@@ -9,8 +9,8 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 
 def get_query_type(query):
     query_type_map = {
-        'phone_number': lambda q: q[0].isdigit(),
-        'name': lambda q: not q[0].isdigit()
+        'phone_number': lambda q: any(c.isdigit() for c in q),
+        'name': lambda q: not any(c.isdigit() for c in q)
     }
     try:
         for query_type, condition in query_type_map.items():
@@ -21,59 +21,50 @@ def get_query_type(query):
 
 
 class SearchView(APIView):
-    permission_classems = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated,)
     authentication_classes = (JWTAuthentication,)
     output_serializer_class = output.SearchOutputSerializer
 
     def get(self, request):
         query = request.query_params.get('q', None)
-        results = []
-
-        search_type = get_query_type(query)
-
+        page = int(request.query_params.get('page', 1))
+        page_size = int(request.query_params.get('page_size', 10))
+        
         if not query:
             return Response({'error': 'Search query is required.'}, status=400)
-        
+
+        search_type = get_query_type(query)
+        from app.utils.search_utils import search_by_phone, search_by_name
+
         if search_type == 'phone_number':
-            user_exact_matches = User.objects.filter(phone_number=query)
+            results, total = search_by_phone(query, User, Contact)
+        elif search_type == 'name':
+            results, total = search_by_name(query, User, Contact)
+        else:
+            return Response({'error': 'Invalid search query.'}, status=400)
 
-            if user_exact_matches.exists():
-                results = user_exact_matches
-            
-            else:
-                contact_exact_matches = Contact.objects.filter(phone_number=query)
-                if contact_exact_matches.exists():
-                    results = contact_exact_matches
+        # Pagination
+        start = (page - 1) * page_size
+        end = start + page_size
+        paginated_results = results[start:end]
 
-        elif search_type == 'full_name':
-            user_starts_with = User.objects.filter(
-                Q(first_name__istartswith=query) | Q(last_name__istartswith=query)
-            )
-            user_contains = User.objects.filter(
-                Q(first_name__icontains=query) | Q(last_name__icontains=query)
-            ).exclude(
-                Q(first_name__istartswith=query) | Q(last_name__istartswith=query)
-            )
+        # Remove duplicates based on phone number
+        seen = set()
+        unique_results = []
+        for result in paginated_results:
+            if result.phone_number not in seen:
+                seen.add(result.phone_number)
+                unique_results.append(result)
 
-
-            contact_starts_with = Contact.objects.filter(
-                Q(first_name__istartswith=query) | Q(last_name__istartswith=query)
-            )
-            contact_contains = Contact.objects.filter(
-                Q(first_name__icontains=query) | Q(last_name__icontains=query)
-            ).exclude(
-                Q(first_name__istartswith=query) | Q(last_name__istartswith=query)
-            )
-
-            results = list(user_starts_with) + list(contact_starts_with) + list(user_contains) + list(contact_contains)
-
+        output_serializer = self.output_serializer_class(unique_results, many=True)
         
-        if isinstance(query, str) and query.strip() == '' and not results:
-            results = list(User.objects.all()[:1])
-
-        output_serializer = self.output_serializer_class(results, many=True)
-
-        return Response(output_serializer.data)
+        return Response({
+            'results': output_serializer.data,
+            'total': total,
+            'page': page,
+            'page_size': page_size,
+            'total_pages': (total + page_size - 1) // page_size
+        })
 
         
 
