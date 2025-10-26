@@ -1,8 +1,7 @@
 from django.db import models
 from app.models import TimeStampModelMixin
 import uuid
-from django.contrib.postgres.fields import JSONField
-from django.db.models import Index, Q
+from django.db.models import Index, Q, JSONField
 
 class InteractionType(models.TextChoices):
     CALL = 'CALL', 'Call'

@@ -5,14 +5,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from app.serializers import input, output
 from app.models.interaction import Interaction, InteractionType
-from app.models.user import User
 from django.db import transaction
 from django.db.models import (
-    Count, Avg, F, Q, Window, Max, Min, ArrayAgg,
-    DateTimeField, ExpressionWrapper,
-    IntegerField, FloatField, Value, Case, When
+    Count, Avg, Q, Max, Min
 )
-from django.db.models.functions import ExtractHour, Coalesce
+from django.contrib.postgres.aggregates import ArrayAgg
+from django.db.models.functions import ExtractHour
 from django.utils import timezone
 from datetime import timedelta
 from django.core.paginator import Paginator
@@ -95,6 +93,28 @@ class RecentInteractions(APIView):
             'current_page': page
         })
 
+        # Base query
+        interactions = Interaction.objects.filter(
+            Q(initiator=user) | Q(receiver_user=user)
+        ).select_related(
+            'initiator', 'receiver_user'
+        ).order_by('-created_at')
+
+        # Apply type filter if specified
+        if interaction_type and interaction_type in InteractionType.values:
+            interactions = interactions.filter(type=interaction_type)
+
+        # Paginate results
+        paginator = Paginator(interactions, page_size)
+        page_obj = paginator.get_page(page)
+
+        return Response({
+            'results': self.output_serializer_class(page_obj, many=True).data,
+            'total': paginator.count,
+            'pages': paginator.num_pages,
+            'current_page': page
+        })
+
 class TopContacts(APIView):
     permission_classes = (IsAuthenticated,)
     authentication_classes = (JWTAuthentication,)
@@ -117,7 +137,7 @@ class TopContacts(APIView):
             'receiver_phone'
         ).annotate(
             total_interactions=Count('id'),
-            last_interaction=models.Max('created_at'),
+            last_interaction=Max('created_at'),
             calls=Count('id', filter=Q(type=InteractionType.CALL)),
             messages=Count('id', filter=Q(type=InteractionType.MESSAGE)),
             spam_reports=Count('id', filter=Q(type=InteractionType.SPAM_REPORT))
@@ -169,10 +189,10 @@ class SpamReportStats(APIView):
             'phone_number'
         ).annotate(
             total_reports=Count('id'),
-            first_reported_at=models.Min('created_at'),
-            last_reported_at=models.Max('created_at'),
+            first_reported_at=Min('created_at'),
+            last_reported_at=Max('created_at'),
             unique_reporters=Count('reported_by', distinct=True),
-            reporter_names=models.ArrayAgg('reported_by__first_name', distinct=True)
+            reporter_names=ArrayAgg('reported_by__first_name', distinct=True)
         ).filter(
             total_reports__gte=min_reports
         ).order_by('-total_reports')
@@ -198,6 +218,52 @@ class InteractionStats(APIView):
     output_serializer_class = output.InteractionStatsSerializer
 
     def get(self, request):
+        user = request.user
+        days = int(request.query_params.get('days', 30))
+        start_date = timezone.now() - timedelta(days=days)
+        
+        # Base queryset for user's interactions
+        base_qs = Interaction.objects.filter(
+            Q(initiator=user) | Q(receiver_user=user),
+            created_at__gte=start_date
+        )
+        
+        # Calculate basic stats
+        type_counts = base_qs.values('type').annotate(
+            count=Count('id')
+        )
+        
+        # Aggregate overall statistics
+        stats = {
+            'total_calls': base_qs.filter(type=InteractionType.CALL).count(),
+            'total_messages': base_qs.filter(type=InteractionType.MESSAGE).count(),
+            'total_spam_reports': base_qs.filter(type=InteractionType.SPAM_REPORT).count(),
+            'average_call_duration': base_qs.filter(
+                type=InteractionType.CALL
+            ).aggregate(
+                avg_duration=Avg('duration')
+            )['avg_duration'] or 0,
+            'total_unique_contacts': base_qs.values('receiver_phone').distinct().count(),
+            'interactions_by_type': {
+                item['type']: item['count'] 
+                for item in type_counts
+            },
+        }
+        
+        # Get hourly distribution
+        hourly_stats = base_qs.annotate(
+            hour=ExtractHour('created_at')
+        ).values('hour').annotate(
+            count=Count('id')
+        ).order_by('hour')
+        
+        stats['interactions_by_hour'] = {
+            str(item['hour']).zfill(2): item['count'] 
+            for item in hourly_stats
+        }
+        
+        output_serializer = self.output_serializer_class(stats)
+        return Response(output_serializer.data)
         user = request.user
         days = int(request.query_params.get('days', 30))
         start_date = timezone.now() - timedelta(days=days)

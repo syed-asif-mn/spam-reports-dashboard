@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from app.models.interaction import Interaction, InteractionType
+from app.models.interaction import InteractionType
 from app.utils.phone_utils import standardize_phone_number, validate_phone_number
 
 class CreateInteractionInputSerializer(serializers.Serializer):
