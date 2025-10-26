@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <!-- Recent Activity -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-lg font-semibold mb-4">Recent Activity</h2>
+        <div class="space-y-4" id="recentActivity">
+            <p class="text-gray-500 text-center">Loading...</p>
+        </div>
+    </div>
+
+    <!-- Top Contacts -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-lg font-semibold mb-4">Most Contacted</h2>
+        <div class="space-y-4" id="topContacts">
+            <p class="text-gray-500 text-center">Loading...</p>
+        </div>
+    </div>
+
+    <!-- Spam Reports -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-lg font-semibold mb-4">Spam Reports</h2>
+        <div class="space-y-4" id="spamReports">
+            <p class="text-gray-500 text-center">Loading...</p>
+        </div>
+    </div>
+
+    <!-- Activity Chart -->
+    <div class="bg-white rounded-lg shadow p-6 md:col-span-2 lg:col-span-3">
+        <h2 class="text-lg font-semibold mb-4">Activity Trends</h2>
+        <canvas id="activityChart"></canvas>
+    </div>
+</div>
+
+<script>
+async function fetchData(endpoint) {
+    const response = await fetch(`/api/${endpoint}`, {
+        headers: {
+            'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+        }
+    });
+    return await response.json();
+}
+
+function formatDate(dateString) {
+    return new Date(dateString).toLocaleDateString();
+}
+
+async function updateRecentActivity() {
+    const data = await fetchData('interaction/recent?page=1&page_size=5');
+    const container = document.getElementById('recentActivity');
+    
+    container.innerHTML = data.results.map(interaction => `
+        <div class="border-l-4 border-blue-500 pl-4">
+            <p class="font-medium">${interaction.type}</p>
+            <p class="text-sm text-gray-500">${formatDate(interaction.created_at)}</p>
+        </div>
+    `).join('');
+}
+
+async function updateTopContacts() {
+    const data = await fetchData('interaction/top-contacts?limit=5');
+    const container = document.getElementById('topContacts');
+    
+    container.innerHTML = data.map(contact => `
+        <div class="flex justify-between items-center">
+            <div>
+                <p class="font-medium">${contact.contact_name}</p>
+                <p class="text-sm text-gray-500">${contact.phone_number}</p>
+            </div>
+            <span class="text-blue-500 font-medium">${contact.total_interactions}</span>
+        </div>
+    `).join('');
+}
+
+async function updateSpamReports() {
+    const data = await fetchData('interaction/spam-stats?min_reports=2');
+    const container = document.getElementById('spamReports');
+    
+    container.innerHTML = data.map(report => `
+        <div class="border-l-4 border-red-500 pl-4">
+            <p class="font-medium">${report.phone_number}</p>
+            <p class="text-sm text-gray-500">${report.total_reports} reports</p>
+        </div>
+    `).join('');
+}
+
+async function updateActivityChart() {
+    const data = await fetchData('interaction/stats');
+    const ctx = document.getElementById('activityChart').getContext('2d');
+    
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: Object.keys(data.interactions_by_hour),
+            datasets: [{
+                label: 'Activity',
+                data: Object.values(data.interactions_by_hour),
+                borderColor: 'rgb(59, 130, 246)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+// Initial load
+document.addEventListener('DOMContentLoaded', () => {
+    updateRecentActivity();
+    updateTopContacts();
+    updateSpamReports();
+    updateActivityChart();
+    
+    // Refresh data every 5 minutes
+    setInterval(() => {
+        updateRecentActivity();
+        updateTopContacts();
+        updateSpamReports();
+        updateActivityChart();
+    }, 5 * 60 * 1000);
+});
+</script>
+{% endblock %}

@@ -17,6 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from app.api.router.urls import api_urls
+from app.views import DashboardView
 
 api_urls = [
     path('api/' + url.pattern._route, url.callback)
@@ -24,6 +25,7 @@ api_urls = [
 ]
 
 urlpatterns = [
+    path('', DashboardView.as_view(), name='dashboard'),
     path('admin/', admin.site.urls),
     *api_urls
 ]
