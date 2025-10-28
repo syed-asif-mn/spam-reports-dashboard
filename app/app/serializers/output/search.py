@@ -1,10 +1,10 @@
 from rest_framework import serializers
 from app.models.user import User
 from app.models.contact import Contact
-from app.models.scam import ScamRecord
+from app.models.spam import spamRecord
 
 class SearchOutputSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
+    id = serializers.UUIDField(format='hex')
     name = serializers.SerializerMethodField()
     is_registered = serializers.SerializerMethodField()
     spammed_by_count = serializers.SerializerMethodField()
@@ -23,7 +23,7 @@ class SearchOutputSerializer(serializers.Serializer):
         else:
             return 0
         
-        return ScamRecord.objects.filter(phone_number=phone_number).count()
+        return spamRecord.objects.filter(phone_number=phone_number).count()
     
 
 class SearchDetailsUserOutputSerializer(serializers.ModelSerializer):
@@ -43,7 +43,7 @@ class SearchDetailsUserOutputSerializer(serializers.ModelSerializer):
         )
 
     def get_spammed_by_count(self, obj: User):
-        return ScamRecord.objects.filter(phone_number=obj.phone_number).count()
+        return spamRecord.objects.filter(phone_number=obj.phone_number).count()
 
     def get_full_name(self, obj: User):
         return obj.get_full_name()

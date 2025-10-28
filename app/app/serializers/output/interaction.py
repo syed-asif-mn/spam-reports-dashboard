@@ -29,7 +29,11 @@ class InteractionStatsSerializer(serializers.Serializer):
     total_unique_contacts = serializers.IntegerField()
     interactions_by_type = serializers.DictField()
     interactions_by_hour = serializers.DictField()
-    top_contacts = serializers.ListField()
+    top_contacts = serializers.ListField(
+        child=serializers.DictField(
+            child=serializers.IntegerField()
+        )
+    )
 
 class TopContactSerializer(serializers.Serializer):
     phone_number = serializers.CharField()

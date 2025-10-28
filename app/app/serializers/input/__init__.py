@@ -1,4 +1,4 @@
 from .user import *
-from .scam import *
+from .spam import *
 from .contact import *
 from .interaction import *
