@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}Login{% endblock %}
+
+{% block content %}
+    <div class="min-h-[calc(100vh-12rem)] flex items-center justify-center bg-gray-50 px-4 sm:px-6 lg:px-8 overflow-none">
+        <div class="max-w-md w-full">
+            <div>
+            <h2 class="text-center text-3xl font-extrabold text-gray-900">
+                Sign in to your account
+            </h2>
+            <p class="mt-2 text-center text-sm text-gray-600">
+                Or
+                <a href="/api/user/signup" class="font-medium text-indigo-600 hover:text-indigo-500">
+                    create a new account
+                </a>
+            </p>
+            <div id="errorMessage" class="mt-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded hidden"></div>
+        </div>
+        <div class="mt-8">
+            <div class="rounded-md shadow-sm -space-y-px">
+                <div>
+                    <label for="phone_number" class="sr-only">Phone Number</label>
+                    <input id="phone_number" type="text" required 
+                        class="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm" 
+                        placeholder="Phone Number">
+                </div>
+                <div>
+                    <label for="password" class="sr-only">Password</label>
+                    <input id="password" type="password" required 
+                        class="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm" 
+                        placeholder="Password">
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <button id="loginButton" type="button" onclick="handleLogin()"
+                    class="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                    Sign in
+                </button>
+            </div>
+        </div>
+
+        <script>
+        async function handleLogin() {
+            const errorDiv = document.getElementById('errorMessage');
+            const loginButton = document.getElementById('loginButton');
+            errorDiv.classList.add('hidden');
+            loginButton.disabled = true;
+            loginButton.textContent = 'Signing in...';
+
+            try {
+                const credentials = {
+                    phone_number: document.getElementById('phone_number').value,
+                    password: document.getElementById('password').value
+                };
+
+                const response = await fetch('/api/user/login/', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(credentials)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const nextUrl = urlParams.get('next') || '/dashboard';
+                    window.location.replace(nextUrl);
+                    return;
+                }
+
+
+                throw new Error(data.error || 'Login failed. Please try again.');
+            } catch (error) {
+
+                errorDiv.textContent = error.message;
+                errorDiv.classList.remove('hidden');
+            } finally {
+
+                loginButton.disabled = false;
+                loginButton.textContent = 'Sign in';
+            }
+        }
+
+
+        document.getElementById('password').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleLogin();
+            }
+        });
+        </script>
+    </div>
+</div>
+{% endblock %}

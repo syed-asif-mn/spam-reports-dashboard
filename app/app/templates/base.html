@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <title>{% block title %}Dashboard{% endblock %}</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="bg-gray-50">
     <nav class="bg-white shadow">
@@ -13,12 +13,17 @@
             <div class="flex justify-between h-16">
                 <div class="flex">
                     <div class="flex-shrink-0 flex items-center">
-                        <span class="text-xl font-bold">Interactions Dashboard</span>
+                        <span class="text-xl font-bold">Spam Reporting Dashboard</span>
                     </div>
                 </div>
-                <div class="flex items-center">
+                {% if user and not request.path == '/api/user/login/' and not request.path == '/api/user/logout/' %}
+                <div class="flex items-center space-x-4">
                     <span class="text-gray-700">{{ user.get_full_name }}</span>
+                    <a href="/api/user/logout" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded">
+                        Logout
+                    </a>
                 </div>
+                {% endif %}
             </div>
         </div>
     </nav>
