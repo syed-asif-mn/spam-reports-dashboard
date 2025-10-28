@@ -6,6 +6,7 @@ from app.serializers import output
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample, OpenApiParameter
 
 def get_query_type(query):
     query_type_map = {
@@ -25,6 +26,95 @@ class SearchView(APIView):
     authentication_classes = (JWTAuthentication,)
     output_serializer_class = output.SearchOutputSerializer
 
+    @extend_schema(
+        tags=['Search'],
+        parameters=[
+            OpenApiParameter(
+                name='q',
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description='Search query - can be a name or phone number',
+                required=True,
+                examples=[
+                    OpenApiExample('Name Search', value='John Doe'),
+                    OpenApiExample('Phone Search', value='1234567890')
+                ]
+            ),
+            OpenApiParameter(
+                name='page',
+                type=int,
+                location=OpenApiParameter.QUERY,
+                description='Page number for pagination',
+                required=False,
+                examples=[
+                    OpenApiExample('Page Number', value=1)
+                ]
+            ),
+            OpenApiParameter(
+                name='page_size',
+                type=int,
+                location=OpenApiParameter.QUERY,
+                description='Number of results per page',
+                required=False,
+                examples=[
+                    OpenApiExample('Page Size', value=10)
+                ]
+            )
+        ],
+        responses={
+            200: OpenApiResponse(
+                description="Search results with pagination",
+                response=output.SearchOutputSerializer,
+                examples=[
+                    OpenApiExample(
+                        'Successful Response',
+                        value={
+                            'results': [{
+                                'id': 'uuid1',
+                                'name': 'John Doe',
+                                'phone_number': '1234567890',
+                                'type': 'user'
+                            }],
+                            'total': 1,
+                            'page': 1,
+                            'page_size': 10,
+                            'total_pages': 1
+                        }
+                    )
+                ]
+            ),
+            400: OpenApiResponse(
+                description="Invalid Request",
+                examples=[
+                    OpenApiExample(
+                        'Missing Query',
+                        value={
+                            'error': 'Search query is required.'
+                        }
+                    ),
+                    OpenApiExample(
+                        'Invalid Query',
+                        value={
+                            'error': 'Invalid search query.'
+                        }
+                    )
+                ]
+            ),
+            401: OpenApiResponse(
+                description="Authentication Failed",
+                examples=[
+                    OpenApiExample(
+                        'Invalid Token',
+                        value={
+                            'detail': 'Invalid token.'
+                        }
+                    )
+                ]
+            )
+        },
+        description="Search for users and contacts by name or phone number. The search automatically determines if you're searching by name or phone number based on the query format.",
+        summary="Search users and contacts"
+    )
     def get(self, request):
         query = request.query_params.get('q', None)
         page = int(request.query_params.get('page', 1))
@@ -74,6 +164,76 @@ class SearchDetailsView(APIView):
     output_user_serializer_class = output.SearchDetailsUserOutputSerializer
     output_contact_serializer_class = output.ContactOutputSerializer
 
+    @extend_schema(
+        tags=['Search'],
+        parameters=[
+            OpenApiParameter(
+                name='id',
+                type=str,
+                location=OpenApiParameter.PATH,
+                description='UUID of the user or contact to get details for',
+                required=True,
+                examples=[
+                    OpenApiExample('User/Contact UUID', value='550e8400-e29b-41d4-a716-446655440000')
+                ]
+            )
+        ],
+        responses={
+            200: OpenApiResponse(
+                description="Detailed information about the user or contact",
+                examples=[
+                    OpenApiExample(
+                        'User Details',
+                        value={
+                            'id': 'uuid',
+                            'first_name': 'John',
+                            'last_name': 'Doe',
+                            'phone_number': '1234567890',
+                            'email': 'john@example.com',
+                            'type': 'user',
+                            'reported_spams_count': 5,
+                            'last_reported_spam': '2025-10-26T00:00:00Z'
+                        }
+                    ),
+                    OpenApiExample(
+                        'Contact Details',
+                        value={
+                            'id': 'uuid',
+                            'name': 'Jane Doe',
+                            'phone_number': '0987654321',
+                            'created_by': 'uuid',
+                            'created_at': '2025-10-26T00:00:00Z',
+                            'type': 'contact'
+                        }
+                    )
+                ]
+            ),
+            401: OpenApiResponse(
+                description="Authentication Failed",
+                examples=[
+                    OpenApiExample(
+                        'Invalid Token',
+                        value={
+                            'detail': 'Invalid token.'
+                        }
+                    )
+                ]
+            ),
+            404: OpenApiResponse(
+                description="User or Contact Not Found",
+                examples=[
+                    OpenApiExample(
+                        'Not Found',
+                        value={
+                            'detail': 'Not found.'
+                        }
+                    )
+                ]
+            )
+        },
+        description="Get detailed information about a user or contact. Email addresses are only shown for your own user profile or contacts.",
+        summary="Get user or contact details"
+    )
     def get(self, request, id):
         user = User.objects.get(id=id)
         if user:

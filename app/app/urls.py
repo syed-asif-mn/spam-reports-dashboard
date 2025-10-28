@@ -15,17 +15,29 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.urls import path, include
 from app.api.router.urls import api_urls
-from app.views import DashboardView
+from app.views import DashboardView, LoginView, SignupView
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 
-api_urls = [
-    path('api/' + url.pattern._route, url.callback)
-    for url in api_urls
+api_prefix_urls = [
+    path('', include([
+        path(url.pattern._route, url.callback, name=getattr(url.callback, 'url_name', None))
+        for url in api_urls
+    ]))
 ]
 
 urlpatterns = [
     path('', DashboardView.as_view(), name='dashboard'),
+    path('dashboard/', DashboardView.as_view(), name='dashboard-page'),
     path('admin/', admin.site.urls),
-    *api_urls
+    # Auth pages
+    path('api/user/login/', LoginView.as_view(), name='login'),
+    path('api/user/signup/', SignupView.as_view(), name='signup'),
+    # API endpoints
+    path('api/', include(api_prefix_urls)),
+    # API Documentation
+    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+    path('api/swagger/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
 ]
