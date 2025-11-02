@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from app.models.contact import Contact
-from app.models.scam import ScamRecord
+from app.models.spam import spamRecord
 
 class ContactOutputSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
@@ -18,7 +18,7 @@ class ContactOutputSerializer(serializers.ModelSerializer):
         )
 
     def get_spammed_by_count(self, obj: Contact):
-        return ScamRecord.objects.filter(phone_number=obj.phone_number).count()
+        return spamRecord.objects.filter(phone_number=obj.phone_number).count()
 
     def get_full_name(self, obj: Contact):
         return obj.get_full_name()

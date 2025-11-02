@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('app', '0002_scamrecord_and_more'),
+        ('app', '0002_spamrecord_and_more'),
     ]
 
     operations = [

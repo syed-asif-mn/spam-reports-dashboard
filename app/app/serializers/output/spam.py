@@ -1,12 +1,12 @@
 from rest_framework import serializers
-from app.models.scam import ScamRecord
+from app.models.spam import spamRecord
 from app.serializers.output import UserOutputSerializer
 
-class ScamRecordOutputSerializer(serializers.ModelSerializer):
+class SpamRecordOutputSerializer(serializers.ModelSerializer):
     reported_by = UserOutputSerializer()
     spammed_by_count = serializers.SerializerMethodField()
     class Meta:
-        model = ScamRecord
+        model = spamRecord
         fields = (
             'id',
             'phone_number',
@@ -17,5 +17,5 @@ class ScamRecordOutputSerializer(serializers.ModelSerializer):
             'updated_at'
         )
 
-    def get_spammed_by_count(self, obj: ScamRecord):
-        return ScamRecord.objects.filter(phone_number=obj.phone_number).count()
+    def get_spammed_by_count(self, obj: spamRecord):
+        return spamRecord.objects.filter(phone_number=obj.phone_number).count()

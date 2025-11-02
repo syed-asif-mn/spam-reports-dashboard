@@ -3,9 +3,37 @@
 # Learn more about .gitignore:
 #     https://www.atlassian.com/git/tutorials/saving-changes/gitignore
 
-# Node artifact files
-node_modules/
+# Python virtual environment
+venv/
+env/
+.env/
+.venv/
+
+# Python package files
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+.Python
+*.py[cod]
+*$py.class
+*.so
+.eggs/
+*.egg-info/
+*.egg
 dist/
+build/
+develop-eggs/
+downloads/
+eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+.installed.cfg
 
 # Compiled Java class files
 *.class
